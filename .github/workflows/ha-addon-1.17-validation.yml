@@ -26,11 +26,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: anzimber/homeassistant-vcontrol
-          ref: e25c01406049ba85c4ed0c095e18e313aab8a4a2
+          ref: a4f50c74ef6b68fabcc3d9620bc8f15573616e22
           fetch-depth: 1
           persist-credentials: false
       - uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
       - name: Build image
+        id: image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./vcontrold
@@ -54,6 +55,8 @@ jobs:
       - name: Run regression and runtime tests
         run: bash tools/ci_validate.sh
       - name: Scan image with Trivy (full report)
+        id: trivy
+        if: always() && steps.image.outcome == 'success'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: vcontrol-audit:local
@@ -65,6 +68,8 @@ jobs:
           timeout: 10m
           version: v0.76.0
       - name: Generate CycloneDX SBOM
+        id: sbom
+        if: always() && steps.trivy.outcome == 'success'
         run: trivy image --format cyclonedx --output sbom.cdx.json vcontrol-audit:local
       - name: Upload scan and SBOM
         if: always()
@@ -77,6 +82,7 @@ jobs:
             packages.txt
           if-no-files-found: error
       - name: Security release gate
+        if: always() && steps.trivy.outcome == 'success' && steps.sbom.outcome == 'success'
         run: python3 tools/check_trivy.py trivy.json
 
   lint:
@@ -86,7 +92,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: anzimber/homeassistant-vcontrol
-          ref: e25c01406049ba85c4ed0c095e18e313aab8a4a2
+          ref: a4f50c74ef6b68fabcc3d9620bc8f15573616e22
           persist-credentials: false
       - uses: frenck/action-app-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
         with:
