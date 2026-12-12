@@ -1,0 +1,93 @@
+name: HA Add-on 1.17.0 validation
+
+on:
+  push:
+    branches: ['ci/ha-addon-1.17.0-validation']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            platform: linux/amd64
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: anzimber/homeassistant-vcontrol
+          ref: 63e0e9d606710b91d83007a5b674590c35bbfe5c
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./vcontrold
+          platforms: ${{ matrix.platform }}
+          load: true
+          pull: true
+          no-cache: true
+          tags: vcontrol-audit:local
+          build-args: |
+            BUILD_ARCH=${{ matrix.arch }}
+            BUILD_VERSION=ci
+      - name: Record installed Debian packages
+        run: docker run --rm --entrypoint dpkg-query vcontrol-audit:local -W > packages.txt
+      - name: Load enforcing AppArmor profile (AMD64)
+        if: matrix.arch == 'amd64'
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y apparmor
+          sudo apparmor_parser -r -W vcontrold/apparmor.txt
+          echo TEST_APPARMOR_PROFILE=vcontrold >> "$GITHUB_ENV"
+      - name: Run regression and runtime tests
+        run: bash tools/ci_validate.sh
+      - name: Scan image with Trivy (full report)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: vcontrol-audit:local
+          format: json
+          output: trivy.json
+          scanners: vuln,secret
+          ignore-unfixed: false
+          exit-code: '0'
+          timeout: 10m
+          version: v0.76.0
+      - name: Generate CycloneDX SBOM
+        run: trivy image --format cyclonedx --output sbom.cdx.json vcontrol-audit:local
+      - name: Upload scan and SBOM
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-${{ matrix.arch }}
+          path: |
+            trivy.json
+            sbom.cdx.json
+            packages.txt
+          if-no-files-found: error
+      - name: Security release gate
+        run: python3 tools/check_trivy.py trivy.json
+
+  lint:
+    name: Validate Home Assistant app configuration
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: anzimber/homeassistant-vcontrol
+          ref: 63e0e9d606710b91d83007a5b674590c35bbfe5c
+          persist-credentials: false
+      - uses: frenck/action-app-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
+        with:
+          path: ./vcontrold
