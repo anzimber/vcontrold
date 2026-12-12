@@ -13,7 +13,7 @@ on:
 jobs:
   analyze:
     name: Analyze
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       actions: read
       contents: read
@@ -28,16 +28,15 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
-    - name: Hack around https://github.com/actions/checkout/issues/290
-      run: |
-        git fetch --tags --force
+        persist-credentials: false
 
     - name: Installing needed dependencies
       run: |
-          sudo apt-get install -y -qq libxml2-dev python3-docutils
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends libxml2-dev cmake build-essential
 
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
@@ -48,7 +47,7 @@ jobs:
     - name: Build Application
       run: |
         mkdir build
-        cmake -S . -B build -DVSIM=ON -DMANPAGES=ON -DCMAKE_VERBOSE_MAKEFILE=ON
+        cmake -S . -B build -DVSIM=ON -DMANPAGES=OFF -DBUILD_TESTING=OFF -DCMAKE_VERBOSE_MAKEFILE=ON
         cmake --build build
 
     - name: Perform CodeQL Analysis

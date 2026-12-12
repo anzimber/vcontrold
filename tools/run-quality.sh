@@ -4,7 +4,16 @@ set -eu
 project_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 build_dir=${1:-"$project_dir/build-quality"}
 
-for program in clang-18 clang-tidy run-clang-tidy scan-build cppcheck valgrind; do
+llvm_version=${LLVM_VERSION:-18}
+case "$llvm_version" in
+    ''|*[!0-9]*) echo "Invalid LLVM_VERSION: $llvm_version" >&2; exit 2 ;;
+esac
+clang="clang-$llvm_version"
+clang_tidy="clang-tidy-$llvm_version"
+run_tidy="run-clang-tidy-$llvm_version"
+scan="scan-build-$llvm_version"
+
+for program in "$clang" "$clang_tidy" "$run_tidy" "$scan" cppcheck valgrind; do
     if ! command -v "$program" >/dev/null 2>&1; then
         echo "Missing required program: $program" >&2
         exit 2
@@ -12,7 +21,7 @@ for program in clang-18 clang-tidy run-clang-tidy scan-build cppcheck valgrind; 
 done
 
 cmake -S "$project_dir" -B "$build_dir" \
-    -DCMAKE_C_COMPILER="$(command -v clang-18)" \
+    -DCMAKE_C_COMPILER="$(command -v "$clang")" \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
     -DCMAKE_BUILD_TYPE=Debug \
     -DMANPAGES=OFF \
@@ -30,21 +39,22 @@ cppcheck \
     --error-exitcode=2 \
     --quiet
 
-run-clang-tidy \
+"$run_tidy" \
+    -clang-tidy-binary "$(command -v "$clang_tidy")" \
     -p "$build_dir" \
     -config-file="$project_dir/.clang-tidy" \
     -header-filter="^$project_dir/src/" \
     "$project_dir/src"
 
 scan_dir="$build_dir/scan-build"
-scan-build --status-bugs cmake \
+"$scan" --use-analyzer "$(command -v "$clang")" --status-bugs cmake \
     -S "$project_dir" -B "$scan_dir" \
-    -DCMAKE_C_COMPILER="$(command -v clang-18)" \
+    -DCMAKE_C_COMPILER="$(command -v "$clang")" \
     -DCMAKE_BUILD_TYPE=Debug \
     -DMANPAGES=OFF \
     -DVSIM=ON \
     -DBUILD_TESTING=ON
-scan-build --status-bugs cmake --build "$scan_dir" --clean-first --parallel
+"$scan" --use-analyzer "$(command -v "$clang")" --status-bugs cmake --build "$scan_dir" --clean-first --parallel
 
 # Valgrind 3.22 cannot initialize its private descriptors with the unusually
 # large soft descriptor limit used by some containers and CI runners.
