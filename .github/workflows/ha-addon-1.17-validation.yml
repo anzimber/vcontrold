@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: anzimber/homeassistant-vcontrol
-          ref: 63e0e9d606710b91d83007a5b674590c35bbfe5c
+          ref: e25c01406049ba85c4ed0c095e18e313aab8a4a2
           fetch-depth: 1
           persist-credentials: false
       - uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: anzimber/homeassistant-vcontrol
-          ref: 63e0e9d606710b91d83007a5b674590c35bbfe5c
+          ref: e25c01406049ba85c4ed0c095e18e313aab8a4a2
           persist-credentials: false
       - uses: frenck/action-app-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
         with:
