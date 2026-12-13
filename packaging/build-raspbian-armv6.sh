@@ -3,6 +3,7 @@ set -euo pipefail
 export LC_ALL=C
 
 cd -- "$(dirname -- "$0")/.."
+# shellcheck source=/dev/null
 source /etc/os-release
 if [[ ${VERSION_CODENAME:-} != trixie || $(uname -m) != armv6l || $(dpkg --print-architecture) != armhf ]]; then
     echo 'Build inside a 32-bit Raspberry Pi OS Trixie ARMv6 environment.' >&2
