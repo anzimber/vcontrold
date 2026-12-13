@@ -1,0 +1,45 @@
+name: Raspberry Pi OS Trixie (ARMv6)
+
+on:
+  push:
+    branches:
+      - ci/raspbian-trixie-armv6
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and test on an emulated original Pi Zero
+        uses: pguyot/arm-runner-action@e1773de1ed6eb61848f5693de824d836f0b0ea25 # v2.6.5
+        with:
+          base_image: raspios_lite:latest
+          cpu: arm1176
+          image_additional_mb: 1536
+          optimize_image: 'no'
+          copy_artifact_path: packages-armv6
+          commands: |
+            set -eu
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update --allow-releaseinfo-change
+            apt-get install -y --no-install-recommends build-essential cmake dpkg-dev git libxml2-dev python3
+            git config --global --add safe.directory "$PWD"
+            bash packaging/build-raspbian-armv6.sh
+      - name: Upload the package and checksum
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: vcontrold-raspbian-trixie-armv6
+          path: |
+            packages-armv6/*.deb
+            packages-armv6/*.sha256
+          if-no-files-found: error
