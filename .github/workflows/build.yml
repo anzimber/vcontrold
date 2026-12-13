@@ -8,11 +8,8 @@ on:
 
 jobs:
   build_linux_rpi:
-    name: Build for Raspberry Pi on RaspiOs
-    uses: ./.github/workflows/build_linux_rpi.yml
-    with:
-      target: raspios_lite:latest
-      artifact_archive: artifacts-build_rpi
+    name: Build for Raspberry Pi OS Trixie (ARMv6)
+    uses: ./.github/workflows/build_raspbian_armv6.yml
 
   build_linux_rpi64:
     name: Build for arm64 Raspberry Pi on RaspiOs
@@ -50,7 +47,7 @@ jobs:
       - name: Get Linux RPi build
         uses: actions/download-artifact@v6
         with:
-          name: artifacts-build_rpi
+          name: vcontrold-raspbian-trixie-armv6
           path: artifacts
 
       - name: Get Linux RPi arm64 build
@@ -73,7 +70,13 @@ jobs:
 
       - name: Sum files
         run: |
-          for FILE in artifacts/* ; do md5sum ${FILE} > ${FILE}.md5sum ; sha256sum ${FILE} > ${FILE}.sha256sum ; done
+          for file in artifacts/*; do
+            [[ "$file" == *.sha256 ]] && continue
+            md5sum "$file" > "$file.md5sum"
+            if [[ ! -f "$file.sha256" ]]; then
+              sha256sum "$file" > "$file.sha256sum"
+            fi
+          done
           ls -laF artifacts/
 
       - name: Release
